@@ -1354,7 +1354,17 @@
     } catch (err) { main.innerHTML = `<div class="card empty err">${esc(err.message)}</div>`; }
   }
 
-  start().catch(() => {});
+  // הגיעו בלחיצה מהאזור האישי של SMT (smti.uk/my): מחליפים אישור חתום בחיבור רגיל. לא הצליח? נשארים במסך הכניסה הרגיל
+  async function smtEnter(project, exchange) {
+    if (location.hash !== '#smt') return;
+    history.replaceState(null, '', location.pathname + location.search);
+    try {
+      const r = await fetch('/my/api/pass', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: project }), signal: AbortSignal.timeout(8000) });
+      const { pass } = await r.json();
+      if (pass) await exchange(pass);
+    } catch (e) { /* מסך הכניסה הרגיל */ }
+  }
+  smtEnter("yemot-pay", (pass) => api("/login", { method: "POST", body: { pass } })).then(start).catch(() => {});
 })();
 </script>
 </body>

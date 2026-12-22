@@ -9,6 +9,7 @@ import { SLUG_RE, createTenant, getTenant, listTenants, rotateTenantKey, updateT
 import { ENTITIES, getEntity, type Entity, type EntityName, type Field } from "./entities";
 import {
   SECTIONS,
+  adminConfigured,
   can,
   clearSessionCookie,
   createSessionCookie,
@@ -19,6 +20,7 @@ import {
   type Principal,
   type Section,
 } from "./session";
+import { smtPass } from "./smt-pass";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(body, { status, headers: { "cache-control": "no-store", ...headers } });
@@ -40,8 +42,10 @@ export async function handleAdminApi(request: Request, env: Env, path: string, c
   }
 
   if (path === "/login" && method === "POST") {
-    const body = (await request.json().catch(() => ({}))) as { username?: unknown; password?: unknown };
-    const userId = await login(env, body.username, body.password);
+    const body = (await request.json().catch(() => ({}))) as { username?: unknown; password?: unknown; pass?: unknown };
+    // pass: אישור חתום מהאזור האישי של SMT. הבעלים נכנס כמנהל המערכת
+    const fromSmt = body.pass && adminConfigured(env) ? await smtPass(body.pass, "yemot-pay") : null;
+    const userId = fromSmt?.owner ? 0 : await login(env, body.username, body.password);
     if (userId === null) {
       await new Promise((r) => setTimeout(r, 600));
       return error("שם משתמש או סיסמה שגויים", 401);
